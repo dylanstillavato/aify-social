@@ -41,8 +41,17 @@ const sePublicaDesdeAify = (post) => esDeInstagram(post) || esDeTikTok(post)
 
 // Estado que se ve en el calendario: el de la publicación desde Aify o, si no
 // hay, el marcado a mano (programado o publicado fuera del programador).
+// server.js también deja el post en 'publicado' al publicar desde Aify en
+// cualquier red: si alguna de sus publicaciones (`todas`) salió, ese
+// 'publicado' es de ella y no una marca a mano, así que con el filtro de la
+// otra red no cuenta (#21).
 const MARCAS_A_MANO = ['programado', 'publicado']
-const estadoVisible = (post, pub) => (pub && pub.estado !== 'cancelado' ? pub.estado : MARCAS_A_MANO.includes(post.estado) ? post.estado : pub?.estado || null)
+const estadoVisible = (post, pub, todas = []) => {
+  if (pub && pub.estado !== 'cancelado') return pub.estado
+  const deAify = post.estado === 'publicado' && todas.some(p => p?.estado === 'publicado')
+  if (MARCAS_A_MANO.includes(post.estado) && !deAify) return post.estado
+  return pub?.estado || null
+}
 // Lo que se está publicando o ya salió desde Aify no se mueve de día.
 const fijo = (...pubs) => pubs.some(pub => pub && ['procesando', 'publicado'].includes(pub.estado))
 
@@ -522,7 +531,7 @@ export default function CalendarioPublicacion({ cliente, cabecera = null, conHue
   }
 
   const conteo = postsVisibles.reduce((acc, p) => {
-    const e = estadoVisible(p, pubDelFiltro(p.id))
+    const e = estadoVisible(p, pubDelFiltro(p.id), [porPost[p.id], porPostTikTok[p.id]])
     if (e) acc[e] = (acc[e] || 0) + 1
     return acc
   }, {})
@@ -542,9 +551,9 @@ export default function CalendarioPublicacion({ cliente, cabecera = null, conHue
   // `grande` = vista semana (o agenda): título en varias líneas.
   const tarjetaPost = (post, grande) => {
     const pub = pubDelFiltro(post.id)
-    const est = estadoVisible(post, pub)
     // Si también va a TikTok (y no es la que manda), su estado se ve aparte; con el filtro de Instagram, no.
     const pubTikTok = porPostTikTok[post.id]
+    const est = estadoVisible(post, pub, [porPost[post.id], pubTikTok])
     const estTikTok = filtroRed !== 'instagram' && pubTikTok && pubTikTok !== pub && pubTikTok.estado !== 'cancelado' ? pubTikTok.estado : null
     const color = est ? COLOR_ESTADO[est] : 'var(--border-color)'
     const activo = abierto === post.id

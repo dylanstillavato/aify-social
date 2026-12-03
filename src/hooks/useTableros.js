@@ -183,15 +183,11 @@ export async function moverTarea({ tarea, columna, idsOrdenados, tareas }) {
     return Object.keys(cambios).length ? actualizarTarea(t.id, cambios) : null
   }).filter(Boolean)
   await Promise.all(escrituras)
-  // El estado del post del calendario va con el tablero: en la columna final
-  // ("Hecho") está publicado; al sacarlo de ahí, vuelve a aprobado. Las
-  // tareas antiguas de "Desarrollar" solo marcaban el post como desarrollado.
-  if (tarea.postId && tarea.clienteId && !!tarea.completada !== columna.esFinal) {
-    if (tarea.tipo === 'desarrollar') {
-      if (columna.esFinal) await actualizarPost(tarea.clienteId, tarea.postId, { desarrollado: true })
-    } else {
-      await actualizarPost(tarea.clienteId, tarea.postId, { estado: columna.esFinal ? 'publicado' : 'aprobado' })
-    }
+  // Mover la tarjeta a "Hecho" no marca el post como publicado: en el
+  // calendario solo cuenta lo publicado de verdad (server.js) o lo marcado a
+  // mano (#21). Las tareas antiguas de "Desarrollar" marcan el post como desarrollado.
+  if (tarea.postId && tarea.clienteId && tarea.tipo === 'desarrollar' && columna.esFinal && !tarea.completada) {
+    await actualizarPost(tarea.clienteId, tarea.postId, { desarrollado: true })
   }
   // Vídeo editado (tarjeta de producción que pasa de "Por editar" en adelante
   // sin llegar a "Hecho") y aún sin publicación: va solo al siguiente hueco
